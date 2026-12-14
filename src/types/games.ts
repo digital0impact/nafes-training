@@ -368,10 +368,14 @@ export interface VolcanoTypeData {
   characteristics: string[]
   example_name: string
   example_location: string
+  /** أمثلة إضافية من النوع نفسه (تُستخدم في مستوى الأمثلة الحقيقية) */
+  extra_examples?: string[]
   difficulty: VolcanoDifficulty
   level: VolcanoLevel
-  /** مسار الصورة من مجلد public (مثل /images/activities/بركان درعي.gif) */
+  /** مسار الصورة من مجلد public (مثل /images/activities/انواع البراكين/بركان مركب.gif) */
   imagePath?: string
+  /** وصف مميِّز يكمل السؤال «أي أنواع البراكين ...؟» في تحدي السرعة */
+  speed_clue?: string
   /** خاصية واحدة لمستوى مطابقة الخصائص (مثل: تدفقات لابة سائلة) */
   matchCharacteristic?: string
 }
