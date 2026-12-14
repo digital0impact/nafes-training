@@ -108,6 +108,20 @@ export default function TeacherGamesPage() {
   }, [])
 
   const [domainFilter, setDomainFilter] = useState<DomainId | "all">("all")
+  const [showBackToTop, setShowBackToTop] = useState(false)
+
+  // زر العودة للأعلى عند التمرير الطويل
+  useEffect(() => {
+    const onScroll = () => setShowBackToTop(window.scrollY > 600)
+    onScroll()
+    window.addEventListener("scroll", onScroll, { passive: true })
+    return () => window.removeEventListener("scroll", onScroll)
+  }, [])
+
+  const chooseDomain = (id: DomainId | "all") => {
+    setDomainFilter(id)
+    document.getElementById("games-list")?.scrollIntoView({ behavior: "smooth", block: "start" })
+  }
   const grouped = useMemo(() => groupGamesByDomain(games), [games])
   const visibleGroups = useMemo(
     () => (domainFilter === "all" ? grouped : grouped.filter((d) => d.domain.id === domainFilter)),
@@ -188,6 +202,25 @@ export default function TeacherGamesPage() {
     setShareToAll(false)
     await fetchStudents()
   }
+
+  // قفل تمرير الصفحة خلف النوافذ المنبثقة، وإغلاقها بزر Esc
+  const modalOpen = !!selectedGame
+  useEffect(() => {
+    if (!modalOpen) return
+    const prev = document.body.style.overflow
+    document.body.style.overflow = "hidden"
+    const onKey = (e: KeyboardEvent) => {
+      if (e.key === "Escape") {
+        if (showShareModal) closeShareModal()
+        else closePreview()
+      }
+    }
+    window.addEventListener("keydown", onKey)
+    return () => {
+      document.body.style.overflow = prev
+      window.removeEventListener("keydown", onKey)
+    }
+  }, [modalOpen, showShareModal])
 
   const closeShareModal = () => {
     setShowShareModal(false)
@@ -443,7 +476,7 @@ export default function TeacherGamesPage() {
   }
 
   return (
-    <main className="relative min-h-screen overflow-hidden bg-[#faf9f7]">
+    <main className="relative min-h-screen overflow-x-clip bg-[#faf9f7]">
       <PageBackground />
       <div className="relative z-10 space-y-6 p-4 py-8">
         <header className="card bg-gradient-to-br from-white to-purple-50">
@@ -463,12 +496,17 @@ export default function TeacherGamesPage() {
 
         <SectionHeader title="قائمة الألعاب" subtitle={`${games.length} لعبة`} />
 
-        {/* تصفية حسب المجال */}
-        <div className="flex flex-wrap gap-2" dir="rtl">
+        {/* تصفية حسب المجال: ثابتة أعلى الشاشة أثناء التمرير */}
+        <div
+          id="games-list"
+          className="sticky top-0 z-30 -mx-4 scroll-mt-0 border-b border-slate-200/70 bg-[#faf9f7]/90 px-4 py-3 backdrop-blur"
+          dir="rtl"
+        >
+          <div className="flex gap-2 overflow-x-auto pb-1 [scrollbar-width:thin] sm:flex-wrap sm:overflow-visible">
           <button
             type="button"
-            onClick={() => setDomainFilter("all")}
-            className={`rounded-full px-4 py-2 text-sm font-semibold transition ${
+            onClick={() => chooseDomain("all")}
+            className={`shrink-0 whitespace-nowrap rounded-full px-4 py-2 text-sm font-semibold transition ${
               domainFilter === "all" ? "bg-slate-900 text-white" : "border border-slate-300 bg-white text-slate-700 hover:bg-slate-50"
             }`}
           >
@@ -478,21 +516,22 @@ export default function TeacherGamesPage() {
             <button
               key={domain.id}
               type="button"
-              onClick={() => setDomainFilter(domain.id)}
-              className={`rounded-full px-4 py-2 text-sm font-semibold transition ${
+              onClick={() => chooseDomain(domain.id)}
+              className={`shrink-0 whitespace-nowrap rounded-full px-4 py-2 text-sm font-semibold transition ${
                 domainFilter === domain.id ? `${domain.chip} text-white` : "border border-slate-300 bg-white text-slate-700 hover:bg-slate-50"
               }`}
             >
               {domain.icon} {domain.title} ({count})
             </button>
           ))}
+          </div>
         </div>
 
         <div className="space-y-8">
           {visibleGroups.map(({ domain, count, topics }) => (
-            <section key={domain.id} className="space-y-4">
-              <div className={`flex items-center justify-between rounded-2xl border-2 px-5 py-4 ${domain.accent}`}>
-                <h2 className="text-xl font-bold text-slate-900">
+            <section key={domain.id} className="space-y-3">
+              <div className={`flex flex-wrap items-center justify-between gap-2 rounded-2xl border-2 px-4 py-3 ${domain.accent}`}>
+                <h2 className="text-lg font-bold text-slate-900 sm:text-xl">
                   <span className="ml-2">{domain.icon}</span>
                   {domain.title}
                 </h2>
@@ -501,65 +540,72 @@ export default function TeacherGamesPage() {
                 </span>
               </div>
 
-              {topics.map(({ topic, games: topicGames }) => (
-                <div key={topic} className="card">
-                  <h3 className="text-lg font-bold text-slate-900">
-                    {topic}
-                    <span className="mr-2 text-sm font-normal text-slate-500">({topicGames.length})</span>
-                  </h3>
-                  <div className="mt-4 grid gap-4 md:grid-cols-2 lg:grid-cols-3">
-                    {topicGames.map((g) => (
-                      <div key={g.game_id} className="rounded-2xl border border-slate-200 bg-white p-4 space-y-3">
-                        <div className="flex items-start justify-between gap-2">
-                          <p className="font-bold text-slate-900">{g.title}</p>
-                          <span className="text-2xl">🎮</span>
-                        </div>
-                        <p className="text-xs text-slate-500">المستوى: {g.level} • النقاط: {g.points}</p>
-                        <div className="flex flex-wrap gap-2">
-                          <button
-                            onClick={() => openPreview(g)}
-                            className="flex-1 min-w-[120px] rounded-2xl bg-purple-600 py-2.5 font-semibold text-white hover:bg-purple-700"
-                          >
-                            معاينة اللعبة
-                          </button>
-                          <button
-                            onClick={() => openShareModal(g)}
-                            className="flex-1 min-w-[120px] rounded-2xl bg-emerald-600 py-2.5 font-semibold text-white hover:bg-emerald-700"
-                          >
-                            مشاركة اللعبة
-                          </button>
-                          <button
-                            type="button"
-                            onClick={() => copyGameLink(g.game_id)}
-                            className="flex-1 min-w-[120px] rounded-2xl border-2 border-slate-300 bg-white py-2.5 font-semibold text-slate-700 hover:bg-slate-50"
-                            title="نسخ رابط اللعبة لمشاركته"
-                          >
-                            {linkCopiedGameId === g.game_id ? "✓ تم النسخ" : "نسخ الرابط"}
-                          </button>
-                        </div>
+              <div className="grid gap-3 sm:grid-cols-2 lg:grid-cols-3 2xl:grid-cols-4">
+                {topics.flatMap(({ topic, games: topicGames }) => topicGames.map((g) => ({ topic, g }))).map(({ topic, g }) => (
+                  <div key={g.game_id} className="flex flex-col gap-3 rounded-2xl border border-slate-200 bg-white p-3">
+                    <div className="flex items-start gap-2">
+                      <span className="text-xl leading-none" aria-hidden>🎮</span>
+                      <div className="min-w-0">
+                        <p className="font-bold leading-snug text-slate-900">{g.title}</p>
+                        <p className="mt-1 inline-block rounded-full bg-slate-100 px-2 py-0.5 text-[11px] font-medium text-slate-600">{topic}</p>
+                        <p className="mt-1 text-xs text-slate-500">المستوى: {g.level} • النقاط: {g.points}</p>
                       </div>
-                    ))}
+                    </div>
+                    <div className="mt-auto grid grid-cols-3 gap-2">
+                      <button
+                        onClick={() => openPreview(g)}
+                        className="rounded-xl bg-purple-600 px-2 py-2 text-sm font-semibold text-white hover:bg-purple-700"
+                      >
+                        معاينة
+                      </button>
+                      <button
+                        onClick={() => openShareModal(g)}
+                        className="rounded-xl bg-emerald-600 px-2 py-2 text-sm font-semibold text-white hover:bg-emerald-700"
+                      >
+                        مشاركة
+                      </button>
+                      <button
+                        type="button"
+                        onClick={() => copyGameLink(g.game_id)}
+                        className="rounded-xl border-2 border-slate-300 bg-white px-2 py-1.5 text-sm font-semibold text-slate-700 hover:bg-slate-50"
+                        title="نسخ رابط اللعبة لمشاركته"
+                      >
+                        {linkCopiedGameId === g.game_id ? "✓ نُسخ" : "نسخ الرابط"}
+                      </button>
+                    </div>
                   </div>
-                </div>
-              ))}
+                ))}
+              </div>
             </section>
           ))}
         </div>
 
-        {selectedGame && (
-          <div className="fixed inset-0 z-50 flex items-center justify-center bg-black/90 p-4">
-            <div className="w-full max-w-4xl rounded-3xl bg-white shadow-2xl max-h-[90vh] overflow-hidden flex flex-col">
-              <div className="border-b border-slate-200 p-6 bg-gradient-to-br from-white to-purple-50">
-                <div className="flex items-start justify-between">
-                  <div>
-                    <h2 className="text-2xl font-bold text-slate-900">معاينة اللعبة</h2>
-                    <p className="mt-1 text-sm text-slate-600">{selectedGame.title}</p>
+        {selectedGame && !showShareModal && (
+          <div
+            className="fixed inset-0 z-50 !mt-0 flex items-stretch justify-center bg-black/80 sm:items-center sm:p-4"
+            onClick={(e) => {
+              if (e.target === e.currentTarget) closePreview()
+            }}
+            role="dialog"
+            aria-modal="true"
+            aria-label={`معاينة اللعبة: ${selectedGame.title}`}
+          >
+            <div className="flex h-[100dvh] w-full max-w-6xl flex-col overflow-hidden bg-white shadow-2xl sm:h-[94vh] sm:rounded-3xl">
+              <div className="shrink-0 border-b border-slate-200 bg-gradient-to-br from-white to-purple-50 px-4 pt-3 sm:px-6">
+                <div className="flex items-center justify-between gap-3">
+                  <div className="min-w-0">
+                    <p className="text-xs font-semibold text-purple-700">معاينة اللعبة</p>
+                    <h2 className="truncate text-lg font-bold text-slate-900 sm:text-xl">{selectedGame.title}</h2>
                   </div>
-                  <button onClick={closePreview} className="rounded-full p-2 text-slate-400 hover:bg-slate-100">
+                  <button
+                    onClick={closePreview}
+                    aria-label="إغلاق المعاينة"
+                    className="flex h-10 w-10 shrink-0 items-center justify-center rounded-full text-xl text-slate-500 hover:bg-slate-100"
+                  >
                     ✕
                   </button>
                 </div>
-                <div className="mt-4 flex gap-2 border-b border-purple-200">
+                <div className="mt-2 flex gap-2">
                   <button
                     onClick={() => setPreviewTab("info")}
                     className={`px-4 py-2 font-semibold border-b-2 ${previewTab === "info" ? "text-purple-700 border-purple-600" : "text-slate-500 border-transparent"}`}
@@ -575,7 +621,7 @@ export default function TeacherGamesPage() {
                 </div>
               </div>
 
-              <div className="flex-1 overflow-y-auto p-6">
+              <div className="min-h-0 flex-1 overflow-y-auto overscroll-contain p-3 sm:p-6">
                 {previewTab === "info" ? (
                   <div className="space-y-3">
                     <div className="rounded-xl bg-blue-50 border border-blue-200 p-4">
@@ -1277,11 +1323,29 @@ export default function TeacherGamesPage() {
           </div>
         )}
 
+        {showBackToTop && !selectedGame && (
+          <button
+            type="button"
+            onClick={() => window.scrollTo({ top: 0, behavior: "smooth" })}
+            className="fixed bottom-5 left-5 z-40 !mt-0 flex h-12 w-12 items-center justify-center rounded-full bg-purple-600 text-xl text-white shadow-lg hover:bg-purple-700"
+            aria-label="العودة إلى أعلى الصفحة"
+          >
+            ↑
+          </button>
+        )}
+
         {/* Share Modal */}
         {showShareModal && selectedGame && (
-          <div className="fixed inset-0 z-50 flex items-center justify-center bg-black/90 p-4">
-            <div className="w-full max-w-2xl rounded-3xl bg-white shadow-2xl max-h-[90vh] overflow-hidden flex flex-col">
-              <div className="border-b border-slate-200 p-6 bg-gradient-to-br from-white to-emerald-50">
+          <div
+            className="fixed inset-0 z-50 !mt-0 flex items-stretch justify-center bg-black/80 sm:items-center sm:p-4"
+            onClick={(e) => {
+              if (e.target === e.currentTarget) closeShareModal()
+            }}
+            role="dialog"
+            aria-modal="true"
+          >
+            <div className="flex h-[100dvh] w-full max-w-2xl flex-col overflow-hidden bg-white shadow-2xl sm:h-auto sm:max-h-[92vh] sm:rounded-3xl">
+              <div className="shrink-0 border-b border-slate-200 bg-gradient-to-br from-white to-emerald-50 p-4 sm:p-6">
                 <div className="flex items-center justify-between">
                   <div>
                     <h2 className="text-2xl font-bold text-slate-900">مشاركة اللعبة</h2>
@@ -1296,7 +1360,7 @@ export default function TeacherGamesPage() {
                 </div>
               </div>
 
-              <div className="flex-1 overflow-y-auto p-6 space-y-6">
+              <div className="min-h-0 flex-1 overflow-y-auto overscroll-contain p-4 sm:p-6 space-y-6">
                 {message && (
                   <div
                     className={`rounded-lg p-4 ${
