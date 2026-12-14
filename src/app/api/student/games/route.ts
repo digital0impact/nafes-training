@@ -2,6 +2,7 @@ import { NextResponse } from "next/server"
 import { prisma } from "@/lib/prisma"
 import { readFile } from "fs/promises"
 import path from "path"
+import { activeShareWhere } from "@/lib/share-schedule"
 
 /**
  * GET - جلب الألعاب المشتركة مع الطالب
@@ -42,6 +43,7 @@ export async function GET(request: Request) {
     const shares = await prisma.gameShare.findMany({
       where: {
         userId: classData.userId,
+        ...activeShareWhere(),
         OR: [
           { shareToAll: true },
           {

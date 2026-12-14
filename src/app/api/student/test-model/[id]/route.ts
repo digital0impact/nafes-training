@@ -1,5 +1,6 @@
 import { NextResponse } from "next/server"
 import { prisma } from "@/lib/prisma"
+import { getShareStatus } from "@/lib/share-schedule"
 
 /**
  * GET - جلب نموذج اختبار (مخصص من DB) للطالبة إذا كان مُشاراً معها
@@ -42,6 +43,20 @@ export async function GET(
     if (!share) {
       return NextResponse.json(
         { error: "هذا الاختبار غير مُشار معك" },
+        { status: 403 }
+      )
+    }
+
+    const status = getShareStatus(share)
+    if (status === "scheduled") {
+      return NextResponse.json(
+        { error: "هذا الاختبار لم يُفتح بعد" },
+        { status: 403 }
+      )
+    }
+    if (status === "closed") {
+      return NextResponse.json(
+        { error: "انتهى وقت هذا الاختبار" },
         { status: 403 }
       )
     }

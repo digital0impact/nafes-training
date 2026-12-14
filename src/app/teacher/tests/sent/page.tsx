@@ -1,6 +1,7 @@
 "use client";
 
 import { useState, useEffect, useMemo } from "react";
+import { getShareStatus } from "@/lib/share-schedule";
 import Link from "next/link";
 import { useSearchParams } from "next/navigation";
 import { PageBackground } from "@/components/layout/page-background";
@@ -12,6 +13,8 @@ type ShareRow = {
   shareToAll: boolean;
   studentIds: string;
   sharedAt: string;
+  availableFrom?: string | null;
+  availableUntil?: string | null;
 };
 
 type ShareWithTitle = ShareRow & {
@@ -210,6 +213,29 @@ export default function TeacherTestsSentPage() {
                       <p className="mt-1 text-sm text-slate-600">
                         تم الإرسال: {formatDate(s.sharedAt)} · {studentCount(s)}
                       </p>
+                      {(() => {
+                        const status = getShareStatus(s);
+                        if (status === "scheduled") {
+                          return (
+                            <p className="mt-1 inline-block rounded-full bg-amber-100 px-3 py-1 text-xs font-semibold text-amber-800">
+                              مجدول · يظهر للطالبات {formatDate(s.availableFrom as string)}
+                              {s.availableUntil ? ` · يُغلق ${formatDate(s.availableUntil)}` : ""}
+                            </p>
+                          );
+                        }
+                        if (status === "closed") {
+                          return (
+                            <p className="mt-1 inline-block rounded-full bg-slate-200 px-3 py-1 text-xs font-semibold text-slate-700">
+                              مُغلق منذ {formatDate(s.availableUntil as string)}
+                            </p>
+                          );
+                        }
+                        return s.availableUntil ? (
+                          <p className="mt-1 inline-block rounded-full bg-emerald-100 px-3 py-1 text-xs font-semibold text-emerald-800">
+                            متاح الآن · يُغلق {formatDate(s.availableUntil)}
+                          </p>
+                        ) : null;
+                      })()}
                     </div>
                     <div className="flex flex-wrap items-center gap-2">
                       <button

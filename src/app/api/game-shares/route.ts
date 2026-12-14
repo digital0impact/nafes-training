@@ -2,12 +2,14 @@ import { NextResponse } from "next/server"
 import { requireTeacher } from "@/lib/auth-server"
 import { prisma } from "@/lib/prisma"
 import { z } from "zod"
+import { scheduleFieldsSchema, parseSchedule } from "@/lib/share-schedule"
 
 const createGameShareSchema = z.object({
   gameId: z.string().min(1, "معرف اللعبة مطلوب"),
   shareToAll: z.boolean(),
   studentIds: z.array(z.string()).optional(),
   classId: z.string().optional(),
+  ...scheduleFieldsSchema,
 })
 
 /**
@@ -32,6 +34,11 @@ export async function POST(request: Request) {
     }
 
     let { gameId, shareToAll, studentIds, classId } = validationResult.data
+
+    const schedule = parseSchedule(validationResult.data)
+    if (!schedule.ok) {
+      return NextResponse.json({ error: schedule.error }, { status: 400 })
+    }
 
     // إن تم إرسال classId: يجب أن يكون الفصل تابعًا للمعلم
     if (classId) {
@@ -111,6 +118,9 @@ export async function POST(request: Request) {
           shareToAll,
           studentIds: JSON.stringify(studentIds || []),
           classId: classId || null,
+          availableFrom: schedule.availableFrom,
+          availableUntil: schedule.availableUntil,
+          sharedAt: new Date(),
         },
       })
 
@@ -131,6 +141,8 @@ export async function POST(request: Request) {
         shareToAll,
         studentIds: JSON.stringify(studentIds || []),
         classId: classId || null,
+        availableFrom: schedule.availableFrom,
+        availableUntil: schedule.availableUntil,
       },
     })
 

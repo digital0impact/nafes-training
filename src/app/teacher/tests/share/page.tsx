@@ -6,6 +6,7 @@ import { useState, useEffect } from "react";
 import Link from "next/link";
 import { getPrebuiltTestModels, getAllTestModels, getQuestionsForModel, getRelatedOutcomes, type TestModel } from "@/lib/test-models";
 import { PageBackground } from "@/components/layout/page-background";
+import { ScheduleFields, initialSchedule, scheduleToPayload, scheduleSummary, type ScheduleState } from "@/components/teacher/schedule-fields";
 
 const skillColors: Record<string, string> = {
   "علوم الحياة": "bg-emerald-50 text-emerald-700 border-emerald-200",
@@ -35,6 +36,7 @@ export default function ShareTestModelsPage() {
   const [sendToAll, setSendToAll] = useState(false);
   const [loadingStudents, setLoadingStudents] = useState(false);
   const [sending, setSending] = useState(false);
+  const [schedule, setSchedule] = useState<ScheduleState>(initialSchedule);
 
   useEffect(() => {
     setMounted(true);
@@ -104,6 +106,7 @@ export default function ShareTestModelsPage() {
     setSelectedModel(null);
     setSelectedStudents(new Set());
     setSendToAll(false);
+    setSchedule(initialSchedule);
   };
 
   // تحديد/إلغاء تحديد طالبة
@@ -137,6 +140,13 @@ export default function ShareTestModelsPage() {
       return;
     }
 
+    const sched = scheduleToPayload(schedule);
+    if (!sched.ok) {
+      setMessage({ type: "error", text: sched.error });
+      setTimeout(() => setMessage(null), 4000);
+      return;
+    }
+
     setSending(true);
     try {
       const response = await fetch("/api/test-shares", {
@@ -146,6 +156,8 @@ export default function ShareTestModelsPage() {
           modelId: selectedModel.id,
           shareToAll: sendToAll,
           studentIds: sendToAll ? [] : Array.from(selectedStudents),
+          availableFrom: sched.availableFrom,
+          availableUntil: sched.availableUntil,
         }),
       });
 
@@ -159,7 +171,9 @@ export default function ShareTestModelsPage() {
 
       setMessage({
         type: "success",
-        text: `تم إرسال الاختبار إلى ${sendToAll ? "جميع الطالبات" : selectedStudents.size + " طالبة"}`,
+        text: schedule.mode === "later"
+          ? `تمت جدولة الاختبار لـ ${sendToAll ? "جميع الطالبات" : selectedStudents.size + " طالبة"}، ${scheduleSummary(schedule)}`
+          : `تم إرسال الاختبار إلى ${sendToAll ? "جميع الطالبات" : selectedStudents.size + " طالبة"}${schedule.until ? "، " + scheduleSummary(schedule) : ""}`,
       });
       closeSendModal();
       setTimeout(() => setMessage(null), 3000);
@@ -672,6 +686,10 @@ export default function ShareTestModelsPage() {
               )}
             </div>
 
+            <div className="px-6 pb-6">
+              <ScheduleFields value={schedule} onChange={setSchedule} itemLabel="الاختبار" />
+            </div>
+
             {/* Modal Footer */}
             <div className="border-t border-slate-200 p-6">
               <div className="flex gap-3">
@@ -680,7 +698,7 @@ export default function ShareTestModelsPage() {
                   disabled={(selectedStudents.size === 0 && !sendToAll) || sending}
                   className="flex-1 rounded-2xl bg-blue-600 py-3 font-semibold text-white hover:bg-blue-700 disabled:opacity-50 disabled:cursor-not-allowed"
                 >
-                  {sending ? "جاري الإرسال..." : "إرسال الاختبار"}
+                  {sending ? "جاري الإرسال..." : schedule.mode === "later" ? "جدولة الاختبار" : "إرسال الاختبار"}
                 </button>
                 <button
                   onClick={closeSendModal}

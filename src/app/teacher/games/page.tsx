@@ -3,6 +3,7 @@
 export const dynamic = "force-dynamic"
 
 import { useEffect, useMemo, useState } from "react"
+import { ScheduleFields, initialSchedule, scheduleToPayload, scheduleSummary, type ScheduleState } from "@/components/teacher/schedule-fields"
 import Link from "next/link"
 import { SectionHeader } from "@/components/ui/section-header"
 import { PageBackground } from "@/components/layout/page-background"
@@ -54,6 +55,7 @@ export default function TeacherGamesPage() {
   const [shareToAll, setShareToAll] = useState(false)
   const [loadingStudents, setLoadingStudents] = useState(false)
   const [sharing, setSharing] = useState(false)
+  const [schedule, setSchedule] = useState<ScheduleState>(initialSchedule)
   const [message, setMessage] = useState<{ type: "success" | "error"; text: string } | null>(null)
   const [linkCopiedGameId, setLinkCopiedGameId] = useState<string | null>(null)
 
@@ -193,6 +195,7 @@ export default function TeacherGamesPage() {
     setSelectedGame(null)
     setSelectedStudents(new Set())
     setShareToAll(false)
+    setSchedule(initialSchedule)
   }
 
   /** نسخ رابط اللعبة إلى الحافظة (للمشاركة كرابط) */
@@ -252,6 +255,13 @@ export default function TeacherGamesPage() {
       return
     }
 
+    const sched = scheduleToPayload(schedule)
+    if (!sched.ok) {
+      setMessage({ type: "error", text: sched.error })
+      setTimeout(() => setMessage(null), 4000)
+      return
+    }
+
     setSharing(true)
     try {
       const response = await fetch("/api/game-shares", {
@@ -263,13 +273,17 @@ export default function TeacherGamesPage() {
           gameId: selectedGame.game_id,
           shareToAll,
           studentIds: shareToAll ? [] : Array.from(selectedStudents),
+          availableFrom: sched.availableFrom,
+          availableUntil: sched.availableUntil,
         }),
       })
 
       if (response.ok) {
         setMessage({
           type: "success",
-          text: `تم مشاركة اللعبة مع ${shareToAll ? "جميع الطالبات" : selectedStudents.size + " طالبة"}`,
+          text: schedule.mode === "later"
+            ? `تمت جدولة اللعبة لـ ${shareToAll ? "جميع الطالبات" : selectedStudents.size + " طالبة"}، ${scheduleSummary(schedule)}`
+            : `تم مشاركة اللعبة مع ${shareToAll ? "جميع الطالبات" : selectedStudents.size + " طالبة"}${schedule.until ? "، " + scheduleSummary(schedule) : ""}`,
         })
         closeShareModal()
         setTimeout(() => setMessage(null), 3000)
@@ -1323,6 +1337,10 @@ export default function TeacherGamesPage() {
                 </div>
               </div>
 
+              <div className="px-6 pb-6">
+                <ScheduleFields value={schedule} onChange={setSchedule} itemLabel="اللعبة" />
+              </div>
+
               <div className="border-t border-slate-200 p-6 bg-slate-50 flex gap-3">
                 <button
                   onClick={closeShareModal}
@@ -1335,7 +1353,7 @@ export default function TeacherGamesPage() {
                   disabled={sharing || (selectedStudents.size === 0 && !shareToAll)}
                   className="flex-1 px-4 py-2 rounded-lg bg-emerald-600 text-white hover:bg-emerald-700 disabled:opacity-50 disabled:cursor-not-allowed"
                 >
-                  {sharing ? "جاري المشاركة..." : "مشاركة اللعبة"}
+                  {sharing ? "جاري المشاركة..." : schedule.mode === "later" ? "جدولة اللعبة" : "مشاركة اللعبة"}
                 </button>
               </div>
             </div>
