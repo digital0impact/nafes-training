@@ -107,7 +107,16 @@ export default function TeacherGamesPage() {
     loadGames()
   }, [])
 
-  const [domainFilter, setDomainFilter] = useState<DomainId | "all">("all")
+  // تبويب المجال المفتوح (تُعرض ألعاب مجال واحد في كل مرة بدل التمرير في كل الألعاب)
+  const [domainFilter, setDomainFilter] = useState<DomainId | null>(null)
+  useEffect(() => {
+    try {
+      const saved = sessionStorage.getItem("teacher-games-domain")
+      if (saved) setDomainFilter(saved as DomainId)
+    } catch {
+      /* التخزين غير متاح */
+    }
+  }, [])
   const [showBackToTop, setShowBackToTop] = useState(false)
 
   // زر العودة للأعلى عند التمرير الطويل
@@ -118,15 +127,20 @@ export default function TeacherGamesPage() {
     return () => window.removeEventListener("scroll", onScroll)
   }, [])
 
-  const chooseDomain = (id: DomainId | "all") => {
+  const chooseDomain = (id: DomainId) => {
     setDomainFilter(id)
-    document.getElementById("games-list")?.scrollIntoView({ behavior: "smooth", block: "start" })
+    try {
+      sessionStorage.setItem("teacher-games-domain", id)
+    } catch {
+      /* التخزين غير متاح */
+    }
+    // إذا كانت المعلمة قد نزلت في الصفحة، نعيدها إلى بداية ألعاب التبويب الجديد
+    const bar = document.getElementById("games-list")
+    if (bar && bar.getBoundingClientRect().top <= 0) bar.scrollIntoView({ behavior: "smooth", block: "start" })
   }
   const grouped = useMemo(() => groupGamesByDomain(games), [games])
-  const visibleGroups = useMemo(
-    () => (domainFilter === "all" ? grouped : grouped.filter((d) => d.domain.id === domainFilter)),
-    [grouped, domainFilter]
-  )
+  const activeDomain = grouped.some((d) => d.domain.id === domainFilter) ? domainFilter : grouped[0]?.domain.id
+  const visibleGroups = useMemo(() => grouped.filter((d) => d.domain.id === activeDomain), [grouped, activeDomain])
 
   const openPreview = (game: EducationalGame) => {
     setSelectedGame(game)
@@ -496,29 +510,26 @@ export default function TeacherGamesPage() {
 
         <SectionHeader title="قائمة الألعاب" subtitle={`${games.length} لعبة`} />
 
-        {/* تصفية حسب المجال: ثابتة أعلى الشاشة أثناء التمرير */}
+        {/* تبويبات المجالات: ثابتة أعلى الشاشة، وتعرض مجالاً واحداً في كل مرة */}
         <div
           id="games-list"
           className="sticky top-0 z-30 -mx-4 scroll-mt-0 border-b border-slate-200/70 bg-[#faf9f7]/90 px-4 py-3 backdrop-blur"
           dir="rtl"
         >
-          <div className="flex gap-2 overflow-x-auto pb-1 [scrollbar-width:thin] sm:flex-wrap sm:overflow-visible">
-          <button
-            type="button"
-            onClick={() => chooseDomain("all")}
-            className={`shrink-0 whitespace-nowrap rounded-full px-4 py-2 text-sm font-semibold transition ${
-              domainFilter === "all" ? "bg-slate-900 text-white" : "border border-slate-300 bg-white text-slate-700 hover:bg-slate-50"
-            }`}
+          <div
+            role="tablist"
+            aria-label="مجالات الألعاب"
+            className="flex gap-2 overflow-x-auto pb-1 [scrollbar-width:thin] sm:flex-wrap sm:overflow-visible"
           >
-            جميع المجالات ({games.length})
-          </button>
           {grouped.map(({ domain, count }) => (
             <button
               key={domain.id}
               type="button"
+              role="tab"
+              aria-selected={activeDomain === domain.id}
               onClick={() => chooseDomain(domain.id)}
               className={`shrink-0 whitespace-nowrap rounded-full px-4 py-2 text-sm font-semibold transition ${
-                domainFilter === domain.id ? `${domain.chip} text-white` : "border border-slate-300 bg-white text-slate-700 hover:bg-slate-50"
+                activeDomain === domain.id ? `${domain.chip} text-white shadow` : "border border-slate-300 bg-white text-slate-700 hover:bg-slate-50"
               }`}
             >
               {domain.icon} {domain.title} ({count})
