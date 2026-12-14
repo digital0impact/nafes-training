@@ -68,11 +68,11 @@ const baseGamesData: Record<string, GameData> = {
     correctAnswer: "حركة الصفائح التكتونية"
   },
 
-  // game_004: بركانك الصحيح - أنواع البراكين (3 مستويات: مطابقة صورة/اسم/مميزات، أمثلة، تحدي زمني)
+  // game_004: بركانك الصحيح - أنواع البراكين (3 مستويات: التعرف بالصورة، أمثلة حقيقية، تحدي السرعة)
   game_004: {
     type: "volcano_types",
     volcanoTypes: VOLCANO_TYPES,
-    level4TimePerQuestion: 10,
+    level4TimePerQuestion: 12,
   } as GameData,
 
   // game_faults_001: الصدوع الجيولوجية (3 مراحل: مفهوم، محاكاة، تمييز بالرسم)
