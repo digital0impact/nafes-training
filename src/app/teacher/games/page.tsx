@@ -5,6 +5,7 @@ export const dynamic = "force-dynamic"
 import { useEffect, useMemo, useState } from "react"
 import { ScheduleFields, initialSchedule, scheduleToPayload, scheduleSummary, type ScheduleState } from "@/components/teacher/schedule-fields"
 import Link from "next/link"
+import { groupGamesByDomain, type DomainId } from "@/lib/game-domains"
 import { SectionHeader } from "@/components/ui/section-header"
 import { PageBackground } from "@/components/layout/page-background"
 import { gamesData } from "@/data/games-data"
@@ -106,14 +107,12 @@ export default function TeacherGamesPage() {
     loadGames()
   }, [])
 
-  const byChapter = useMemo(() => {
-    const map: Record<string, EducationalGame[]> = {}
-    for (const g of games) {
-      map[g.chapter] ||= []
-      map[g.chapter].push(g)
-    }
-    return map
-  }, [games])
+  const [domainFilter, setDomainFilter] = useState<DomainId | "all">("all")
+  const grouped = useMemo(() => groupGamesByDomain(games), [games])
+  const visibleGroups = useMemo(
+    () => (domainFilter === "all" ? grouped : grouped.filter((d) => d.domain.id === domainFilter)),
+    [grouped, domainFilter]
+  )
 
   const openPreview = (game: EducationalGame) => {
     setSelectedGame(game)
@@ -464,44 +463,86 @@ export default function TeacherGamesPage() {
 
         <SectionHeader title="قائمة الألعاب" subtitle={`${games.length} لعبة`} />
 
-        <div className="space-y-6">
-          {Object.keys(byChapter).map((chapter) => (
-            <div key={chapter} className="card">
-              <h2 className="text-lg font-bold text-slate-900">{chapter}</h2>
-              <div className="mt-4 grid gap-4 md:grid-cols-2 lg:grid-cols-3">
-                {byChapter[chapter].map((g) => (
-                  <div key={g.game_id} className="rounded-2xl border border-slate-200 bg-white p-4 space-y-3">
-                    <div className="flex items-start justify-between gap-2">
-                      <p className="font-bold text-slate-900">{g.title}</p>
-                      <span className="text-2xl">🎮</span>
-                    </div>
-                    <p className="text-xs text-slate-500">المستوى: {g.level} • النقاط: {g.points}</p>
-                    <div className="flex flex-wrap gap-2">
-                      <button
-                        onClick={() => openPreview(g)}
-                        className="flex-1 min-w-[120px] rounded-2xl bg-purple-600 py-2.5 font-semibold text-white hover:bg-purple-700"
-                      >
-                        معاينة اللعبة
-                      </button>
-                      <button
-                        onClick={() => openShareModal(g)}
-                        className="flex-1 min-w-[120px] rounded-2xl bg-emerald-600 py-2.5 font-semibold text-white hover:bg-emerald-700"
-                      >
-                        مشاركة اللعبة
-                      </button>
-                      <button
-                        type="button"
-                        onClick={() => copyGameLink(g.game_id)}
-                        className="flex-1 min-w-[120px] rounded-2xl border-2 border-slate-300 bg-white py-2.5 font-semibold text-slate-700 hover:bg-slate-50"
-                        title="نسخ رابط اللعبة لمشاركته"
-                      >
-                        {linkCopiedGameId === g.game_id ? "✓ تم النسخ" : "نسخ الرابط"}
-                      </button>
-                    </div>
-                  </div>
-                ))}
+        {/* تصفية حسب المجال */}
+        <div className="flex flex-wrap gap-2" dir="rtl">
+          <button
+            type="button"
+            onClick={() => setDomainFilter("all")}
+            className={`rounded-full px-4 py-2 text-sm font-semibold transition ${
+              domainFilter === "all" ? "bg-slate-900 text-white" : "border border-slate-300 bg-white text-slate-700 hover:bg-slate-50"
+            }`}
+          >
+            جميع المجالات ({games.length})
+          </button>
+          {grouped.map(({ domain, count }) => (
+            <button
+              key={domain.id}
+              type="button"
+              onClick={() => setDomainFilter(domain.id)}
+              className={`rounded-full px-4 py-2 text-sm font-semibold transition ${
+                domainFilter === domain.id ? `${domain.chip} text-white` : "border border-slate-300 bg-white text-slate-700 hover:bg-slate-50"
+              }`}
+            >
+              {domain.icon} {domain.title} ({count})
+            </button>
+          ))}
+        </div>
+
+        <div className="space-y-8">
+          {visibleGroups.map(({ domain, count, topics }) => (
+            <section key={domain.id} className="space-y-4">
+              <div className={`flex items-center justify-between rounded-2xl border-2 px-5 py-4 ${domain.accent}`}>
+                <h2 className="text-xl font-bold text-slate-900">
+                  <span className="ml-2">{domain.icon}</span>
+                  {domain.title}
+                </h2>
+                <span className="text-sm font-semibold text-slate-600">
+                  {topics.length} موضوع · {count} لعبة
+                </span>
               </div>
-            </div>
+
+              {topics.map(({ topic, games: topicGames }) => (
+                <div key={topic} className="card">
+                  <h3 className="text-lg font-bold text-slate-900">
+                    {topic}
+                    <span className="mr-2 text-sm font-normal text-slate-500">({topicGames.length})</span>
+                  </h3>
+                  <div className="mt-4 grid gap-4 md:grid-cols-2 lg:grid-cols-3">
+                    {topicGames.map((g) => (
+                      <div key={g.game_id} className="rounded-2xl border border-slate-200 bg-white p-4 space-y-3">
+                        <div className="flex items-start justify-between gap-2">
+                          <p className="font-bold text-slate-900">{g.title}</p>
+                          <span className="text-2xl">🎮</span>
+                        </div>
+                        <p className="text-xs text-slate-500">المستوى: {g.level} • النقاط: {g.points}</p>
+                        <div className="flex flex-wrap gap-2">
+                          <button
+                            onClick={() => openPreview(g)}
+                            className="flex-1 min-w-[120px] rounded-2xl bg-purple-600 py-2.5 font-semibold text-white hover:bg-purple-700"
+                          >
+                            معاينة اللعبة
+                          </button>
+                          <button
+                            onClick={() => openShareModal(g)}
+                            className="flex-1 min-w-[120px] rounded-2xl bg-emerald-600 py-2.5 font-semibold text-white hover:bg-emerald-700"
+                          >
+                            مشاركة اللعبة
+                          </button>
+                          <button
+                            type="button"
+                            onClick={() => copyGameLink(g.game_id)}
+                            className="flex-1 min-w-[120px] rounded-2xl border-2 border-slate-300 bg-white py-2.5 font-semibold text-slate-700 hover:bg-slate-50"
+                            title="نسخ رابط اللعبة لمشاركته"
+                          >
+                            {linkCopiedGameId === g.game_id ? "✓ تم النسخ" : "نسخ الرابط"}
+                          </button>
+                        </div>
+                      </div>
+                    ))}
+                  </div>
+                </div>
+              ))}
+            </section>
           ))}
         </div>
 
