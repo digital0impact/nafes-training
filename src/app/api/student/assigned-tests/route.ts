@@ -1,5 +1,6 @@
 import { NextResponse } from "next/server"
 import { prisma } from "@/lib/prisma"
+import { activeShareWhere } from "@/lib/share-schedule"
 
 /**
  * GET - جلب قائمة نماذج الاختبارات المُرسلة للطالبة
@@ -50,7 +51,7 @@ export async function GET(request: Request) {
     const teacherId = student.class.userId
 
     const allShares = await prisma.testShare.findMany({
-      where: { userId: teacherId },
+      where: { userId: teacherId, ...activeShareWhere() },
       select: { modelId: true, shareToAll: true, studentIds: true },
     })
 

@@ -328,6 +328,8 @@ model GameShare {
   studentIds    String    // JSON array: قائمة معرفات الطلاب المحددين
   classId       String?   // ربط بالفصل (اختياري)
   sharedAt      DateTime  @default(now())
+  availableFrom  DateTime? // جدولة: تظهر اللعبة للطالبات ابتداءً من هذا الوقت (فارغ = فوراً)
+  availableUntil DateTime? // جدولة: تختفي اللعبة بعد هذا الوقت (فارغ = بلا نهاية)
   
   // العلاقات
   user          User      @relation(fields: [userId], references: [id], onDelete: Cascade)
@@ -348,6 +350,8 @@ model TestShare {
   shareToAll    Boolean  @default(false)
   studentIds    String   // JSON array: قائمة id الطالبات (من جدول students)
   sharedAt      DateTime @default(now())
+  availableFrom  DateTime? // جدولة: يظهر الاختبار للطالبات ابتداءً من هذا الوقت (فارغ = فوراً)
+  availableUntil DateTime? // جدولة: يُغلق الاختبار بعد هذا الوقت (فارغ = بلا نهاية)
 
   user          User     @relation(fields: [userId], references: [id], onDelete: Cascade)
 

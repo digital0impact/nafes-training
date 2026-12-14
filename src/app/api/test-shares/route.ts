@@ -2,11 +2,13 @@ import { NextResponse } from "next/server"
 import { requireTeacher } from "@/lib/auth-server"
 import { prisma } from "@/lib/prisma"
 import { z } from "zod"
+import { scheduleFieldsSchema, parseSchedule } from "@/lib/share-schedule"
 
 const createTestShareSchema = z.object({
   modelId: z.string().min(1, "معرف النموذج مطلوب"),
   shareToAll: z.boolean(),
   studentIds: z.array(z.string()).optional(),
+  ...scheduleFieldsSchema,
 })
 
 /**
@@ -30,6 +32,11 @@ export async function POST(request: Request) {
     }
 
     let { modelId, shareToAll, studentIds } = validationResult.data
+
+    const schedule = parseSchedule(validationResult.data)
+    if (!schedule.ok) {
+      return NextResponse.json({ error: schedule.error }, { status: 400 })
+    }
 
     // النماذج المخصصة (من localStorage) لها معرف مثل custom-123-prebuilt-1؛ الطالبة لا تملكها.
     // نستخدم معرف النموذج الجاهز الأصلي حتى تظهر الاختبارات للطالبة.
@@ -62,6 +69,9 @@ export async function POST(request: Request) {
     const data = {
       shareToAll,
       studentIds: JSON.stringify(studentIds || []),
+      availableFrom: schedule.availableFrom,
+      availableUntil: schedule.availableUntil,
+      sharedAt: new Date(),
     }
 
     if (existing) {
